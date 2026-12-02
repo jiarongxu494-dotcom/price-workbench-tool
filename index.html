@@ -3871,7 +3871,15 @@ function addActivityType(){
   if(!maintenance||LOCAL_FROZEN)return;
   showX('pw-management-dialog',`<div class="pw-detail-head"><h2>新增活动类型</h2><button class="pw-quiet-button" data-management="close">取消</button></div><label>活动名称<input id="pw-new-activity" maxlength="60" placeholder="例如：店铺促销"></label><p class="pw-download-note">保存后可在每日记录、批量修改和导入中使用。提报计算规则请在价格计算器中另行设置。</p><p id="pw-management-error" class="pw-warn" role="alert"></p><button class="pw-button pw-primary" data-management="add-type">添加</button>`);
 }
-function rowStore(row){return String(row?.store??state.products?.[rowAsin(row)]?.store??'').trim();}
+function syncImportedStores(rows,products){
+  const latest=new Map();
+  for(const row of rows){const store=String(row.store||'').trim();if(!store||row._deleted)continue;
+    const asin=rowAsin(row),stamp=String(row.sourceTime||row.date||'');
+    if(!latest.has(asin)||stamp>=latest.get(asin).stamp)latest.set(asin,{store,stamp});
+  }
+  for(const [asin,{store}] of latest)if(products[asin])products[asin].store=store;
+}
+function rowStore(row){return String(row?.store||state.products?.[rowAsin(row)]?.store||'').trim();}
 const managementRecords=renderRecords;
 renderRecords=function(){managementRecords();if(state.view!=='table')return;
   const table=$('pw-records').querySelector('table');if(!table)return;
@@ -3886,7 +3894,7 @@ openEditor=function(id){managementEditor(id);const select=$('pw-edit-type');if(!
   if(maintenance&&!LOCAL_FROZEN)select.closest('label').insertAdjacentHTML('beforeend','<button type="button" class="pw-quiet-button pw-inline-type-add" data-management="new-type">＋ 新增类型</button>');
 };
 const managementProducts=renderProducts;
-renderProducts=function(){managementProducts();const dialog=$('pw-products-dialog'),table=dialog.querySelector('table');if(!table)return;
+renderProducts=function(){syncImportedStores(allRows(),state.products);managementProducts();const dialog=$('pw-products-dialog'),table=dialog.querySelector('table');if(!table)return;
   table.querySelector('thead tr').insertAdjacentHTML('beforeend','<th>店铺</th><th>操作</th>');
   for(const tr of table.querySelectorAll('tbody tr')){const asin=tr.querySelector('[data-product]')?.dataset.product;if(!asin)continue;
     tr.insertAdjacentHTML('beforeend',`<td><input data-management-store="${asin}" value="${escapeHtml(state.products[asin]?.store||'')}" maxlength="80" aria-label="${asin} 默认店铺" ${maintenance&&!LOCAL_FROZEN?'':'disabled'}></td><td><button class="pw-button pw-danger-button" data-management="remove-asin" data-asin="${asin}" ${maintenance&&!LOCAL_FROZEN?'':'disabled'}>移除</button></td>`);
@@ -3894,6 +3902,7 @@ renderProducts=function(){managementProducts();const dialog=$('pw-products-dialo
 };
 const managementImport=applyBatchImport;
 applyBatchImport=function(){const prior=importUndo;managementImport();if(!importUndo||importUndo===prior)return;
+  syncImportedStores(allRows(),state.products);persist();
   const count=importPreview?.changes.filter(change=>change.action!=='unchanged').length||0;
   $('pw-import-preview').hidden=true;importExpanded=false;syncImportExpansion();
   let result=$('pw-management-import-result');if(!result){$('pw-source-dock').insertAdjacentHTML('beforeend','<div id="pw-management-import-result" class="pw-import-result" role="status"></div>');result=$('pw-management-import-result');}
@@ -3950,7 +3959,7 @@ function horizontalPriceCsv(rows,asins,start,end,status='all',products=state.pro
   for(const asin of asins){const eligible=rows.filter(row=>rowAsin(row)===asin&&row.date>=start&&row.date<=end&&(status==='all'||recordStatus(row)===status));
     const stores=[...new Set(eligible.map(row=>String(row.store??products[asin]?.store??'').trim()))];if(!stores.length)stores.push(String(products[asin]?.store||''));
     for(const store of stores){const dayMap=new Map();for(const row of eligible.filter(row=>String(row.store??products[asin]?.store??'').trim()===store)){const list=dayMap.get(row.date)||[];list.push(row);dayMap.set(row.date,list);}
-      output.push([++count,asin,products[asin]?.name||asin,store,...dates.map(date=>{const daily=dayMap.get(date)||[];return ['actual','plan','pending'].flatMap(kind=>{const matching=daily.filter(row=>recordStatus(row)===kind).sort((a,b)=>String(a.sourceTime||'').localeCompare(String(b.sourceTime||'')));const row=matching.at(-1);return row?[`${canonicalActivityType(row.type||row.event||'平销')}\n${parseMoney(row.price)===null?'—':Number(row.price).toFixed(2)}（${statusLabels[kind]}）`]:[];}).join('\n');})]);
+      output.push([++count,asin,products[asin]?.name||asin,store,...dates.map(date=>{const daily=dayMap.get(date)||[];return ['actual','plan','pending'].flatMap(kind=>{const matching=daily.filter(row=>recordStatus(row)===kind).sort((a,b)=>String(a.sourceTime||'').localeCompare(String(b.sourceTime||'')));const row=matching.at(-1);return row?[`${canonicalActivityType(row.type||row.event||'平销')}\n${parseMoney(row.price)===null?'—':parseMoney(row.price).toFixed(2)}（${statusLabels[kind]}）`]:[];}).join('\n');})]);
     }
   }
   const cell=value=>{let text=String(value??'');if(/^[=+@-]/.test(text))text="'"+text;return /[",\r\n]/.test(text)?'"'+text.replaceAll('"','""')+'"':text;};

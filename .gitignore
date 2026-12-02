@@ -1,0 +1,6 @@
+*.sqlite
+*.sqlite-*
+*.price.json
+data.csv
+settings.json
+backups/

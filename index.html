@@ -1929,7 +1929,7 @@ function applyAccess(){
   root.querySelectorAll('[data-record-id],[data-label-id],[data-formula-id],#pw-list-price').forEach(el=>el.readOnly=!editable);
   root.querySelectorAll('[data-basis-id]').forEach(el=>el.readOnly=publishing);
   root.querySelectorAll('[data-action="relink"]').forEach(el=>el.disabled=publishing);
-  root.querySelectorAll('[data-status-id],#pw-edit-date,#pw-edit-asin,#pw-edit-status,#pw-edit-price,#pw-edit-list,#pw-edit-eventPrice,#pw-edit-type,#pw-edit-event,#pw-edit-note').forEach(el=>el.disabled=!editable||(['pw-edit-date','pw-edit-asin'].includes(el.id)&&editorId));
+  root.querySelectorAll('[data-status-id],#pw-edit-date,#pw-edit-asin,#pw-edit-status,#pw-edit-price,#pw-edit-list,#pw-edit-eventPrice,#pw-edit-type,#pw-edit-store,#pw-edit-note').forEach(el=>el.disabled=!editable||(['pw-edit-date','pw-edit-asin'].includes(el.id)&&editorId));
   root.querySelectorAll('[data-action]').forEach(el=>{if(mutationActions.has(el.dataset.action))el.hidden=!maintenance&&!['add','open-import','full-csv'].includes(el.dataset.action);});
   root.querySelectorAll('button[data-edit]').forEach(el=>{if(el.classList.contains('pw-edit-button'))el.textContent=maintenance?'编辑':'查看';});
   root.querySelectorAll('[data-action="restore"],[data-history-restore]').forEach(el=>el.hidden=!editable);
@@ -2347,7 +2347,7 @@ root.addEventListener('click',e=>{
 },true);
 root.addEventListener('change',e=>{
   const t=e.target;
-  if(t.id==='pw-edit-type'&&maintenance){$('pw-edit-event').value=t.value==='平销'?'':t.value;if(t.value==='平销')$('pw-edit-eventPrice').value='';}
+  if(t.id==='pw-edit-type'&&maintenance){if(t.value==='平销')$('pw-edit-eventPrice').value='';}
   if(t.dataset.batchRecord){e.stopImmediatePropagation();if(canEdit()){t.checked?batchSelection.add(t.dataset.batchRecord):batchSelection.delete(t.dataset.batchRecord);renderRecords();}return;}
   if(t.id==='pw-batch-page'){e.stopImmediatePropagation();if(canEdit()){for(const box of $('pw-records').querySelectorAll('[data-batch-record]'))t.checked?batchSelection.add(box.dataset.batchRecord):batchSelection.delete(box.dataset.batchRecord);renderRecords();}return;}
   if(t.dataset.batchType){e.stopImmediatePropagation();if(canEdit()){const row=allRows().find(r=>r.id===t.dataset.batchType);if(!row)return;for(const u of batchRecordChanges([row],[row.id],state.activeAsin,{type:t.value}))for(const [key,value]of Object.entries(u.patch))updateRecord(u.id,key,value);persist('修改活动类型');renderAll();}return;}
